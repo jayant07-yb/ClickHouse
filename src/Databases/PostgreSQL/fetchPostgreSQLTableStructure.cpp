@@ -42,9 +42,12 @@ std::set<String> fetchPostgreSQLTablesList(T & tx, const String & postgres_schem
     std::set<std::string> tables;
     if (schemas.size() <= 1)
     {
+        String schema_name = postgres_schema.empty() ? quoteStringPostgreSQL("public") : quoteStringPostgreSQL(postgres_schema);
         std::string query = fmt::format(
-            "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = {}",
-            postgres_schema.empty() ? quoteStringPostgreSQL("public") : quoteStringPostgreSQL(postgres_schema));
+            "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = {0}"
+            " UNION "
+            "SELECT viewname FROM pg_catalog.pg_views WHERE schemaname = {0}",
+            schema_name);
 
         for (auto table_name : tx.template stream<std::string>(query))
             tables.insert(std::get<0>(table_name));
@@ -58,7 +61,9 @@ std::set<String> fetchPostgreSQLTablesList(T & tx, const String & postgres_schem
     for (const auto & schema : schemas)
     {
         std::string query = fmt::format(
-            "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = {}",
+            "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = {0}"
+            " UNION "
+            "SELECT viewname FROM pg_catalog.pg_views WHERE schemaname = {0}",
             quoteStringPostgreSQL(schema));
 
         for (auto table_name : tx.template stream<std::string>(query))

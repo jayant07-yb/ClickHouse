@@ -157,10 +157,14 @@ bool DatabasePostgreSQL::checkPostgresTable(const String & table_name) const
     {
         /// Casting table_name::regclass throws pqxx::indefined_table exception if table_name is incorrect.
         pqxx::result result = tx.exec(fmt::format(
-                    "SELECT '{}'::regclass, tablename "
-                    "FROM pg_catalog.pg_tables "
+                    "SELECT '{}'::regclass, name "
+                    "FROM ("
+                    "SELECT tablename AS name, schemaname FROM pg_catalog.pg_tables"
+                    " UNION "
+                    "SELECT viewname AS name, schemaname FROM pg_catalog.pg_views"
+                    ") AS pg_relations "
                     "WHERE schemaname != 'pg_catalog' AND {} "
-                    "AND tablename = '{}'",
+                    "AND name = '{}'",
                     formatTableName(table_name),
                     (configuration.schema.empty() ? "schemaname != 'information_schema'" : "schemaname = " + quoteString(configuration.schema)),
                     formatTableName(table_name)));
