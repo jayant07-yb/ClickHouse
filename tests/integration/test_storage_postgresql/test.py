@@ -1011,6 +1011,32 @@ def test_postgres_date32_array(started_cluster):
     cursor.execute("DROP TABLE test_date32_array")
 
 
+def test_postgres_view(started_cluster):
+    """Test that the postgresql table function and PostgreSQL engine can read from PostgreSQL views, not just base tables."""
+    cursor = started_cluster.postgres_conn.cursor()
+
+    cursor.execute("DROP VIEW IF EXISTS test_view")
+    cursor.execute("DROP TABLE IF EXISTS test_view_source")
+    cursor.execute("CREATE TABLE test_view_source (id integer, value text)")
+    cursor.execute("INSERT INTO test_view_source VALUES (1, 'hello'), (2, 'world')")
+    cursor.execute("CREATE VIEW test_view AS SELECT id, value FROM test_view_source WHERE id > 0")
+
+    # Table function should be able to read from a PostgreSQL view
+    result = node1.query(
+        f"SELECT id, value FROM postgresql('postgres1:5432', 'postgres', 'test_view', 'postgres', '{pg_pass}') ORDER BY id"
+    )
+    assert result == "1\thello\n2\tworld\n", f"Unexpected result: {result}"
+
+    # DESCRIBE should work on a view too
+    result = node1.query(
+        f"DESCRIBE TABLE postgresql('postgres1:5432', 'postgres', 'test_view', 'postgres', '{pg_pass}')"
+    )
+    assert "id" in result and "value" in result, f"Unexpected DESCRIBE result: {result}"
+
+    cursor.execute("DROP VIEW test_view")
+    cursor.execute("DROP TABLE test_view_source")
+
+
 if __name__ == "__main__":
     cluster.start()
     input("Cluster created, press any key to destroy...")
